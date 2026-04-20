@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CKD Analysis Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Inter', 'Segoe UI', sans-serif;
+            background: #0f0f23;
+            color: #fff;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .dashboard {
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+        
+        .top-bar {
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            padding: 25px 40px;
+            border-radius: 20px;
+            margin-bottom: 25px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .top-bar h1 {
+            font-size: 2em;
+            font-weight: 700;
+        }
+        
+        .timestamp {
+            background: rgba(255,255,255,0.1);
+            padding: 10px 20px;
+            border-radius: 10px;
+            font-size: 0.9em;
+        }
+        
+        .grid-3 {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 25px;
+            margin-bottom: 25px;
+        }
+        
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 25px;
+            margin-bottom: 25px;
+        }
+        
+        .card {
+            background: linear-gradient(145deg, #1a1a2e 0%, #16213e 100%);
+            border: 1px solid rgba(255,255,255,0.1);
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 15px 50px rgba(0,0,0,0.4);
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 70px rgba(102, 126, 234, 0.3);
+        }
+        
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid rgba(255,255,255,0.1);
+        }
+        
+        .card-title {
+            font-size: 1.3em;
+            font-weight: 600;
+            color: #fff;
+        }
+        
+        .card-icon {
+            font-size: 1.5em;
+        }
+        
+        /* Risk Gauge */
+        .risk-gauge-container {
+            position: relative;
+            width: 100%;
+            height: 300px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .gauge {
+            position: relative;
+            width: 250px;
+            height: 250px;
+        }
+        
+        .gauge-bg {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: conic-gradient(
+                from 180deg,
+                #ff4757 0deg 120deg,
+                #ffa502 120deg 240deg,
+                #1dd1a1 240deg 360deg
+            );
+            opacity: 0.3;
+        }
+        
+        .gauge-fill {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: conic-gradient(
+                from 180deg,
+                {% if risk_class == 'success' %}
+                #1dd1a1 0deg {{ confidence * 3.6 }}deg,
+                {% else %}
+                #ff4757 0deg {{ confidence * 3.6 }}deg,
+                {% endif %}
+                transparent {{ confidence * 3.6 }}deg
+            );
+            animation: fillGauge 2s ease-out;
+        }
+        
+        @keyframes fillGauge {
+            from { opacity: 0; transform: rotate(-180deg); }
+            to { opacity: 1; transform: rotate(0deg); }
+        }
+        
+        .gauge-center {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 180px;
+            height: 180px;
+            border-radius: 50%;
+            background: #1a1a2e;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            box-shadow: inset 0 0 30px rgba(0,0,0,0.5);
+        }
+        
+        .risk-percentage {
+            font-size: 3em;
+            font-weight: 700;
+            {% if risk_class == 'success' %}
+            color: #1dd1a1;
+            {% else %}
+            color: #ff4757;
+            {% endif %}
+        }
+        
+        .risk-label {
+            font-size: 1em;
+            color: #888;
+            margin-top: 5px;
+        }
+        
+        .risk-status {
+            margin-top: 20px;
+            text-align: center;
+        }
+        
+        .status-badge {
+            display: inline-block;
+            padding: 12px 30px;
+            border-radius: 25px;
+            font-size: 1.2em;
+            font-weight: 600;
+            {% if risk_class == 'success' %}
+            background: linear-gradient(135deg, #1dd1a1 0%, #10ac84 100%);
+            {% else %}
+            background: linear-gradient(135deg, #ff4757 0%, #ee5a6f 100%);
+            {% endif %}
+            box-shadow: 0 10px 30px {% if risk_class == 'success' %}rgba(29, 209, 161, 0.3){% else %}rgba(255, 71, 87, 0.3){% endif %};
+        }
+        
+        /* Metric Cards */
+        .metric-card {
+            background: rgba(255,255,255,0.03);
+            padding: 20px;
+            border-radius: 15px;
+            border: 1px solid rgba(255,255,255,0.1);
+            margin-bottom: 15px;
+        }
+        
+        .metric-label {
+            font-size: 0.85em;
+            color: #888;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .metric-value-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .metric-value {
+            font-size: 1.8em;
+            font-weight: 700;
+            color: #fff;
+        }
+        
+        .metric-status {
+            padding: 5px 12px;
+            border-radius: 12px;
+            font-size: 0.75em;
+            font-weight: 600;
+        }
+        
+        .status-normal {
+            background: rgba(29, 209, 161, 0.2);
+            color: #1dd1a1;
+            border: 1px solid #1dd1a1;
+        }
+        
+        .status-warning {
+            background: rgba(255, 165, 2, 0.2);
+            color: #ffa502;
+            border: 1px solid #ffa502;
+        }
+        
+        .status-critical {
+            background: rgba(255, 71, 87, 0.2);
+            color: #ff4757;
+            border: 1px solid #ff4757;
+        }
+        
+        .metric-bar {
+            width: 100%;
+            height: 6px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 3px;
+            margin-top: 10px;
+            overflow: hidden;
+        }
+        
+        .metric-bar-fill {
+            height: 100%;
+            border-radius: 3px;
+            transition: width 1s ease-out;
+        }
+        
+        /* Charts */
+        .chart-container {
+            position: relative;
+            height: 350px;
+        }
+        
+        .chart-small {
+            height: 250px;
+        }
+        
+        /* Recommendations */
+        .recommendation {
+            background: rgba(102, 126, 234, 0.1);
+            border-left: 4px solid #667eea;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+        }
+        
+        .recommendation-title {
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #667eea;
+        }
+        
+        .recommendation-text {
+            color: #ccc;
+            line-height: 1.6;
+        }
+        
+        /* Action Buttons */
+        .action-bar {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            padding: 30px;
+        }
+        
+        .btn {
+            padding: 15px 40px;
+            border: none;
+            border-radius: 50px;
+            font-size: 1.1em;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-block;
+            transition: all 0.3s;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn-secondary {
+            background: rgba(255,255,255,0.1);
+            color: #fff;
+            border: 2px solid rgba(255,255,255,0.2);
+        }
+        
+        .btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 15px 40px rgba(102, 126, 234, 0.6);
+        }
+        
+        .full-width {
+            grid-column: 1 / -1;
+        }
+        
+        @media (max-width: 1200px) {
+            .grid-3 { grid-template-columns: 1fr; }
+            .grid-2 { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard">
+        <!-- Top Bar -->
+        <div class="top-bar">
+            <div>
+                <h1>CKD Prediction Dashboard</h1>
+                <p style="opacity: 0.8;">Comprehensive Clinical Analysis</p>
+            </div>
+            <div class="timestamp">
+                <script>document.write(new Date().toLocaleString())</script>
+            </div>
+        </div>
+        
+        <!-- Main Grid -->
+        <div class="grid-3">
+            <!-- Risk Assessment -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">Risk Assessment</div>
+                    <div class="card-icon">🎯</div>
+                </div>
+                <div class="risk-gauge-container">
+                    <div class="gauge">
+                        <div class="gauge-bg"></div>
+                        <div class="gauge-fill"></div>
+                        <div class="gauge-center">
+                            <div class="risk-percentage">{{ "%.0f"|format(confidence) }}%</div>
+                            <div class="risk-label">Confidence</div>
+                        </div>
+                    </div>
+                    <div class="risk-status">
+                        <div class="status-badge">{{ risk_level }}</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Key Metrics -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">Critical Biomarkers</div>
+                    <div class="card-icon">🔬</div>
+                </div>
+                
+                <div class="metric-card">
+                    <div class="metric-label">Serum Creatinine</div>
+                    <div class="metric-value-row">
+                        <div class="metric-value">{{ input_data.sc }}</div>
+                        <div class="metric-status {% if input_data.sc > 1.2 %}status-critical{% elif input_data.sc > 1.0 %}status-warning{% else %}status-normal{% endif %}">
+                            {% if input_data.sc > 1.2 %}High{% elif input_data.sc > 1.0 %}Borderline{% else %}Normal{% endif %}
+                        </div>
+                    </div>
+                    <div class="metric-bar">
+                        <div class="metric-bar-fill" style="width: {{ (input_data.sc / 15 * 100)|int }}%; background: {% if input_data.sc > 1.2 %}#ff4757{% elif input_data.sc > 1.0 %}#ffa502{% else %}#1dd1a1{% endif %};"></div>
+                    </div>
+                </div>
+
+                <div class="metric-card">
+                    <div class="metric-label">Albumin</div>
+                    <div class="metric-value-row">
+                        <div class="metric-value">{{ input_data.al }}</div>
+                        <div class="metric-status {% if input_data.al >= 3 %}status-critical{% elif input_data.al >= 1 %}status-warning{% else %}status-normal{% endif %}">
+                            {% if input_data.al >= 3 %}High{% elif input_data.al >= 1 %}Elevated{% else %}Normal{% endif %}
+                        </div>
+                    </div>
+                    <div class="metric-bar">
+                        <div class="metric-bar-fill" style="width: {{ (input_data.al / 5 * 100)|int }}%; background: {% if input_data.al >= 3 %}#ff4757{% elif input_data.al >= 1 %}#ffa502{% else %}#1dd1a1{% endif %};"></div>
+                    </div>
+                </div>
+
+                <div class="metric-card">
+                    <div class="metric-label">Hemoglobin</div>
+                    <div class="metric-value-row">
+                        <div class="metric-value">{{ input_data.hemo }}</div>
+                        <div class="metric-status {% if input_data.hemo < 10 %}status-critical{% elif input_data.hemo < 12 %}status-warning{% else %}status-normal{% endif %}">
+                            {% if input_data.hemo < 10 %}Low{% elif input_data.hemo < 12 %}Borderline{% else %}Normal{% endif %}
+                        </div>
+                    </div>
+                    <div class="metric-bar">
+                        <div class="metric-bar-fill" style="width: {{ (input_data.hemo / 20 * 100)|int }}%; background: {% if input_data.hemo < 10 %}#ff4757{% elif input_data.hemo < 12 %}#ffa502{% else %}#1dd1a1{% endif %};"></div>
+                    </div>
+                </div>
+
+                <div class="metric-card">
+                    <div class="metric-label">Blood Pressure</div>
+                    <div class="metric-value-row">
+                        <div class="metric-value">{{ input_data.bp }}</div>
+                        <div class="metric-status {% if input_data.bp > 140 %}status-critical{% elif input_data.bp > 120 %}status-warning{% else %}status-normal{% endif %}">
+                            {% if input_data.bp > 140 %}High{% elif input_data.bp > 120 %}Elevated{% else %}Normal{% endif %}
+                        </div>
+                    </div>
+                    <div class="metric-bar">
+                        <div class="metric-bar-fill" style="width: {{ (input_data.bp / 200 * 100)|int }}%; background: {% if input_data.bp > 140 %}#ff4757{% elif input_data.bp > 120 %}#ffa502{% else %}#1dd1a1{% endif %};"></div>
+                    </div>
+                </div>
+
+                <div class="metric-card">
+                    <div class="metric-label">Blood Glucose</div>
+                    <div class="metric-value-row">
+                        <div class="metric-value">{{ input_data.bgr }}</div>
+                        <div class="metric-status {% if input_data.bgr > 200 %}status-critical{% elif input_data.bgr > 140 %}status-warning{% else %}status-normal{% endif %}">
+                            {% if input_data.bgr > 200 %}High{% elif input_data.bgr > 140 %}Elevated{% else %}Normal{% endif %}
+                        </div>
+                    </div>
+                    <div class="metric-bar">
+                        <div class="metric-bar-fill" style="width: {{ (input_data.bgr / 500 * 100)|int }}%; background: {% if input_data.bgr > 200 %}#ff4757{% elif input_data.bgr > 140 %}#ffa502{% else %}#1dd1a1{% endif %};"></div>
+                    </div>
+                </div>
+
+                <div class="metric-card">
+                    <div class="metric-label">Blood Urea</div>
+                    <div class="metric-value-row">
+                        <div class="metric-value">{{ input_data.bu }}</div>
+                        <div class="metric-status {% if input_data.bu > 60 %}status-critical{% elif input_data.bu > 40 %}status-warning{% else %}status-normal{% endif %}">
+                            {% if input_data.bu > 60 %}High{% elif input_data.bu > 40 %}Elevated{% else %}Normal{% endif %}
+                        </div>
+                    </div>
+                    <div class="metric-bar">
+                        <div class="metric-bar-fill" style="width: {{ (input_data.bu / 200 * 100)|int }}%; background: {% if input_data.bu > 60 %}#ff4757{% elif input_data.bu > 40 %}#ffa502{% else %}#1dd1a1{% endif %};"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Recommendations -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">Clinical Recommendations</div>
+                    <div class="card-icon">📋</div>
+                </div>
+                
+                {% if risk_class == 'danger' %}
+                <div class="recommendation">
+                    <div class="recommendation-title">Immediate Action Required</div>
+                    <div class="recommendation-text">
+                        Consult a nephrologist immediately for comprehensive kidney function assessment.
+                    </div>
+                </div>
+                
+                <div class="recommendation">
+                    <div class="recommendation-title">Diagnostic Tests</div>
+                    <div class="recommendation-text">
+                        Complete metabolic panel, urinalysis, kidney ultrasound, and GFR calculation recommended.
+                    </div>
+                </div>
+                
+                <div class="recommendation">
+                    <div class="recommendation-title">Lifestyle Modifications</div>
+                    <div class="recommendation-text">
+                        Reduce sodium intake, maintain healthy blood pressure, avoid NSAIDs, stay hydrated.
+                    </div>
+                </div>
+                {% else %}
+                <div class="recommendation">
+                    <div class="recommendation-title">Preventive Care</div>
+                    <div class="recommendation-text">
+                        Continue regular health check-ups and monitor kidney function annually.
+                    </div>
+                </div>
+                
+                <div class="recommendation">
+                    <div class="recommendation-title">Healthy Lifestyle</div>
+                    <div class="recommendation-text">
+                        Maintain balanced diet, exercise regularly, control blood pressure and blood sugar.
+                    </div>
+                </div>
+                
+                <div class="recommendation">
+                    <div class="recommendation-title">Monitoring</div>
+                    <div class="recommendation-text">
+                        Annual kidney function tests recommended, especially if you have diabetes or hypertension.
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- Charts Row -->
+        <div class="grid-2">
+            <!-- Feature Importance -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">Feature Importance Analysis</div>
+                    <div class="card-icon">📊</div>
+                </div>
+                <div class="chart-container">
+                    <canvas id="importanceChart"></canvas>
+                </div>
+            </div>
+            
+            <!-- Patient Data Radar -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">Patient Profile</div>
+                    <div class="card-icon">🎯</div>
+                </div>
+                <div class="chart-container chart-small">
+                    <canvas id="radarChart"></canvas>
+                </div>
+            </div>
+        </div>
+        
+        <!-- All Patient Data -->
+        <div class="card full-width">
+            <div class="card-header">
+                <div class="card-title">Complete Clinical Data</div>
+                <div class="card-icon">📈</div>
+            </div>
+            <div class="chart-container">
+                <canvas id="dataChart"></canvas>
+            </div>
+        </div>
+        
+        <!-- Action Buttons -->
+        <div class="card full-width">
+            <div class="action-bar">
+                <a href="/" class="btn btn-secondary">← Back to Home</a>
+                <a href="/predict_form" class="btn btn-primary">New Prediction →</a>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // Feature Importance Chart
+        const importanceCtx = document.getElementById('importanceChart').getContext('2d');
+        const importanceData = {{ feature_importance|tojson }};
+        
+        new Chart(importanceCtx, {
+            type: 'bar',
+            data: {
+                labels: Object.keys(importanceData).map(k => k.toUpperCase()),
+                datasets: [{
+                    label: 'Importance',
+                    data: Object.values(importanceData).map(v => v * 100),
+                    backgroundColor: 'rgba(102, 126, 234, 0.8)',
+                    borderColor: 'rgba(102, 126, 234, 1)',
+                    borderWidth: 2,
+                    borderRadius: 8
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        grid: { color: 'rgba(255,255,255,0.1)' },
+                        ticks: { 
+                            color: '#888',
+                            callback: v => v + '%'
+                        }
+                    },
+                    x: {
+                        grid: { display: false },
+                        ticks: { color: '#888' }
+                    }
+                },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: 'rgba(0,0,0,0.8)',
+                        callbacks: {
+                            label: ctx => 'Impact: ' + ctx.parsed.y.toFixed(1) + '%'
+                        }
+                    }
+                }
+            }
+        });
+        
+        // Radar Chart
+        const radarCtx = document.getElementById('radarChart').getContext('2d');
+        new Chart(radarCtx, {
+            type: 'radar',
+            data: {
+                labels: ['Age', 'BP', 'Glucose', 'Creatinine', 'Hemoglobin'],
+                datasets: [{
+                    label: 'Patient',
+                    data: [
+                        {{ input_data.age }} / 100 * 100,
+                        {{ input_data.bp }} / 200 * 100,
+                        {{ input_data.bgr }} / 500 * 100,
+                        {{ input_data.sc }} / 15 * 100,
+                        {{ input_data.hemo }} / 20 * 100
+                    ],
+                    backgroundColor: 'rgba(102, 126, 234, 0.2)',
+                    borderColor: 'rgba(102, 126, 234, 1)',
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    r: {
+                        beginAtZero: true,
+                        max: 100,
+                        ticks: { color: '#888', backdropColor: 'transparent' },
+                        grid: { color: 'rgba(255,255,255,0.1)' },
+                        pointLabels: { color: '#888' }
+                    }
+                },
+                plugins: {
+                    legend: { display: false }
+                }
+            }
+        });
+        
+        // All Data Chart
+        const dataCtx = document.getElementById('dataChart').getContext('2d');
+        new Chart(dataCtx, {
+            type: 'line',
+            data: {
+                labels: ['Age', 'BP', 'SG', 'AL', 'BGR', 'BU', 'SC', 'Hemo', 'PCV', 'RBC'],
+                datasets: [{
+                    label: 'Patient Values',
+                    data: [
+                        {{ input_data.age }},
+                        {{ input_data.bp }},
+                        {{ input_data.sg }} * 100,
+                        {{ input_data.al }} * 10,
+                        {{ input_data.bgr }} / 10,
+                        {{ input_data.bu }},
+                        {{ input_data.sc }} * 10,
+                        {{ input_data.hemo }} * 5,
+                        {{ input_data.pcv }},
+                        {{ input_data.rbc }} * 50
+                    ],
+                    borderColor: 'rgba(102, 126, 234, 1)',
+                    backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                    tension: 0.4,
+                    fill: true,
+                    borderWidth: 3,
+                    pointRadius: 6,
+                    pointBackgroundColor: 'rgba(102, 126, 234, 1)'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        grid: { color: 'rgba(255,255,255,0.1)' },
+                        ticks: { color: '#888' }
+                    },
+                    x: {
+                        grid: { display: false },
+                        ticks: { color: '#888' }
+                    }
+                },
+                plugins: {
+                    legend: { display: false }
+                }
+            }
+        });
+    </script>
+</body>
+</html>

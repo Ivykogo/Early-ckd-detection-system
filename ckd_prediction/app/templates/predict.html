@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CKD Prediction - Patient Form</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0d1117;
+            min-height: 100vh;
+            padding: 40px 20px;
+            color: #e6edf3;
+        }
+
+        .container {
+            max-width: 860px;
+            margin: 0 auto;
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 16px;
+            padding: 48px 48px 40px;
+            box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        .header h1 {
+            font-size: 1.9em;
+            font-weight: 700;
+            color: #e6edf3;
+            margin-bottom: 8px;
+            letter-spacing: -0.3px;
+        }
+
+        .header p {
+            color: #8b949e;
+            font-size: 0.95em;
+        }
+
+        .section-label {
+            font-size: 0.75em;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #58a6ff;
+            margin-bottom: 16px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #21262d;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+            margin-bottom: 32px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        label {
+            font-size: 0.88em;
+            font-weight: 600;
+            color: #c9d1d9;
+            margin-bottom: 6px;
+        }
+
+        .label-info {
+            font-weight: 400;
+            color: #6e7681;
+            font-size: 0.9em;
+        }
+
+        input[type="number"],
+        input[type="text"],
+        select {
+            padding: 11px 14px;
+            background: #0d1117;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            color: #e6edf3;
+            font-size: 0.95em;
+            transition: border-color 0.2s, box-shadow 0.2s;
+            width: 100%;
+            appearance: none;
+            -webkit-appearance: none;
+        }
+
+        select {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%238b949e' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 14px center;
+            padding-right: 36px;
+            cursor: pointer;
+        }
+
+        input:focus,
+        select:focus {
+            outline: none;
+            border-color: #58a6ff;
+            box-shadow: 0 0 0 3px rgba(88, 166, 255, 0.12);
+        }
+
+        input:invalid {
+            border-color: #f85149;
+        }
+
+        .hint {
+            font-size: 0.78em;
+            color: #6e7681;
+            margin-top: 4px;
+        }
+
+        .btn-container {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            margin-top: 8px;
+        }
+
+        .btn {
+    padding: 15px 40px;
+    border-radius: 50px;
+    font-size: 1em;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.2s, box-shadow 0.2s;
+    letter-spacing: 0.3px;
+}
+
+.btn-secondary {
+    background: transparent;
+    color: #c9d1d9;
+    border: 1px solid #30363d;
+}
+
+.btn-primary {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: #ffffff;
+    border: none;
+    box-shadow: 0 0 20px rgba(102, 126, 234, 0.4);
+}
+
+.btn:hover {
+    opacity: 0.9;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(102, 126, 234, 0.5);
+}
+
+        .disclaimer {
+            text-align: center;
+            font-size: 0.78em;
+            color: #6e7681;
+            margin-top: 20px;
+            padding-top: 16px;
+            border-top: 1px solid #21262d;
+        }
+
+        @media (max-width: 640px) {
+            .container {
+                padding: 28px 20px;
+            }
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Patient Information Form</h1>
+            <p>Enter clinical measurements below for CKD risk assessment</p>
+        </div>
+
+        <form action="/predict" method="POST" novalidate id="ckdForm">
+
+            <div class="section-label">Basic Information</div>
+            <div class="form-grid" style="margin-bottom: 28px;">
+                <div class="form-group">
+                    <label>Age <span class="label-info">(years)</span></label>
+                    <input type="number" name="age" min="1" max="120" placeholder="e.g. 45" required>
+                    <span class="hint">Between 1 and 120</span>
+                </div>
+
+                <div class="form-group">
+                    <label>Blood Pressure <span class="label-info">(mm/Hg)</span></label>
+                    <input type="number" name="bp" min="40" max="200" step="1" placeholder="e.g. 80" required>
+                    <span class="hint">Normal range: 60 - 120</span>
+                </div>
+            </div>
+
+            <div class="section-label">Urine Analysis</div>
+            <div class="form-grid" style="margin-bottom: 28px;">
+                <div class="form-group">
+                    <label>Specific Gravity <span class="label-info">(sg)</span></label>
+                    <input type="number" name="sg" min="1.000" max="1.030" step="0.001" placeholder="e.g. 1.020" required>
+                    <span class="hint">Normal range: 1.005 - 1.025</span>
+                </div>
+
+                <div class="form-group">
+                    <label>Albumin <span class="label-info">(al)</span></label>
+                    <input type="number" name="al" min="0" max="5" step="1" placeholder="e.g. 0" required>
+                    <span class="hint">Scale: 0 (none) to 5 (highest)</span>
+                </div>
+            </div>
+
+            <div class="section-label">Blood Tests</div>
+            <div class="form-grid" style="margin-bottom: 28px;">
+                <div class="form-group">
+                    <label>Blood Glucose Random <span class="label-info">(mg/dL)</span></label>
+                    <input type="number" name="bgr" min="50" max="500" step="1" placeholder="e.g. 100" required>
+                    <span class="hint">Normal fasting: 70 - 140 mg/dL</span>
+                </div>
+
+                <div class="form-group">
+                    <label>Blood Urea <span class="label-info">(mg/dL)</span></label>
+                    <input type="number" name="bu" min="5" max="300" step="1" placeholder="e.g. 25" required>
+                    <span class="hint">Normal range: 7 - 25 mg/dL</span>
+                </div>
+
+                <div class="form-group">
+                    <label>Serum Creatinine <span class="label-info">(mg/dL)</span></label>
+                    <input type="number" name="sc" min="0.1" max="20" step="0.1" placeholder="e.g. 0.9" required>
+                    <span class="hint">Normal: 0.6 - 1.2 mg/dL</span>
+                </div>
+
+                <div class="form-group">
+                    <label>Hemoglobin <span class="label-info">(g/dL)</span></label>
+                    <input type="number" name="hemo" min="2" max="20" step="0.1" placeholder="e.g. 15.0" required>
+                    <span class="hint">Normal: 12 - 17.5 g/dL</span>
+                </div>
+
+                <div class="form-group">
+                    <label>Packed Cell Volume <span class="label-info">(%)</span></label>
+                    <input type="number" name="pcv" min="10" max="60" step="1" placeholder="e.g. 44" required>
+                    <span class="hint">Normal: 36 - 50%</span>
+                </div>
+
+                <div class="form-group">
+                    <label>Red Blood Cells <span class="label-info">(rbc)</span></label>
+                    <select name="rbc" required>
+                        <option value="" disabled selected>Select RBC status</option>
+                        <option value="1">Normal</option>
+                        <option value="0">Abnormal</option>
+                    </select>
+                    <span class="hint">Select the observed RBC appearance</span>
+                </div>
+            </div>
+
+            <div class="btn-container">
+                <button type="button" class="btn btn-secondary" onclick="window.location.href='/'">Cancel</button>
+                <button type="submit" class="btn btn-primary">Run Prediction</button>
+            </div>
+        </form>
+
+    </div>
+
+    <script>
+        document.getElementById('ckdForm').addEventListener('submit', function(e) {
+            const fields = this.querySelectorAll('input[required], select[required]');
+            let valid = true;
+
+            fields.forEach(field => {
+                const val = parseFloat(field.value);
+                const min = parseFloat(field.min);
+                const max = parseFloat(field.max);
+
+                if (field.value === '' || (field.type === 'number' && (val < min || val > max))) {
+                    field.style.borderColor = '#f85149';
+                    valid = false;
+                } else {
+                    field.style.borderColor = '#30363d';
+                }
+            });
+
+            if (!valid) {
+                e.preventDefault();
+                alert('Please check all fields are filled in correctly within the allowed ranges.');
+            }
+        });
+    </script>
+</body>
+</html>
